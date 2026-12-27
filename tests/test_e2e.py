@@ -56,9 +56,9 @@ class TestFcrentE2E:
         assert result["source"] == "fcrent"
         assert result["source_id"], "source_id should not be empty"
         assert result["title"], "title should not be empty"
-        assert result["price"] is None or isinstance(
-            result["price"], int
-        ), "price should be int or None"
+        assert result["price"] is None or isinstance(result["price"], int), (
+            "price should be int or None"
+        )
         assert result["url"].startswith("https://fcrent.tw/object/")
 
 
@@ -203,8 +203,8 @@ class TestRakuyaE2E:
                     result = crawler.parse_detail_page(html)
 
                     # Should extract at least some fields
-                    assert result.get("address") or result.get(
-                        "title"
-                    ), "Detail page parser should extract at least address or title"
+                    assert result.get("address") or result.get("title"), (
+                        "Detail page parser should extract at least address or title"
+                    )
 
             await browser.close()
