@@ -160,41 +160,35 @@ class Rent591Crawler(BaseCrawler):
         # Service: facility and rule
         service = data.get("service")
         if service and isinstance(service, dict):
-            facility = service.get("facility") or []
-
-            # Gas type: find item with key=="gas" and active==True
-            for item in facility:
-                if item.get("key") == "gas" and item.get("active"):
-                    result["gas_type"] = item.get("name")
-                    break
-
-            # Amenities: collect names of active items, excluding gas
-            amenities = [
-                item.get("name")
-                for item in facility
-                if item.get("active") and item.get("key") != "gas" and item.get("name")
-            ]
+            facility = service.get("facility")
+            amenities = []
+            if isinstance(facility, list):
+                for item in facility:
+                    if not isinstance(item, dict) or not item.get("active"):
+                        continue
+                    name = item.get("name")
+                    if not isinstance(name, str) or not name:
+                        continue
+                    if item.get("key") == "gas":
+                        result.setdefault("gas_type", name)
+                    else:
+                        amenities.append(name)
             if amenities:
                 result["amenities"] = json.dumps(amenities, ensure_ascii=False)
 
-            # Cooking rule from service.rule
-            rule = service.get("rule", "") or service.get("desc", "")
-            if "不可開伙" in rule:
-                result["cooking"] = "不可開伙"
-            elif "可開伙" in rule:
-                result["cooking"] = "可開伙"
+            for rule in (service.get("rule"), service.get("desc")):
+                if isinstance(rule, str) and "可開伙" in rule:
+                    result["cooking"] = "不可開伙" if "不可開伙" in rule else "可開伙"
+                    break
 
-        # Cooking fallback: check tags array (e.g. [{"id": 6, "value": "可開伙"}])
-        if "cooking" not in result:
-            tags = data.get("tags")
-            if isinstance(tags, list):
-                tag_values = " ".join(
-                    t.get("value", "") if isinstance(t, dict) else str(t) for t in tags
-                )
-                if "不可開伙" in tag_values:
-                    result["cooking"] = "不可開伙"
-                elif "可開伙" in tag_values:
-                    result["cooking"] = "可開伙"
+        tags = data.get("tags")
+        if "cooking" not in result and isinstance(tags, list):
+            values = (tag.get("value") if isinstance(tag, dict) else tag for tag in tags)
+            tag_values = " ".join(value for value in values if isinstance(value, str))
+            if "不可開伙" in tag_values:
+                result["cooking"] = "不可開伙"
+            elif "可開伙" in tag_values:
+                result["cooking"] = "可開伙"
 
         # Description from remark
         remark = data.get("remark")

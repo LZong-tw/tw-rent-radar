@@ -249,6 +249,39 @@ class TestParseDetailData:
         assert result.get("cooking") is None
         assert result.get("gas_type") is None
 
+    @pytest.mark.parametrize(
+        "rule, desc, expected",
+        [
+            ("限女", "不可開伙", "不可開伙"),
+            ("可開伙", "不可開伙", "可開伙"),
+            (5, "不可開伙", "不可開伙"),
+            (None, None, "可開伙"),
+        ],
+    )
+    def test_cooking_priority(self, rule, desc, expected):
+        data = {"service": {"rule": rule, "desc": desc}, "tags": ["可開伙"]}
+        assert self.crawler.parse_detail_data({"data": data})["cooking"] == expected
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            {"service": {"rule": None, "desc": None, "facility": None}, "tags": None},
+            {"tags": [None, 5, {"value": None}, {}]},
+            {"service": {"rule": 5, "facility": [None, "x"]}},
+            {"service": {"rule": ["可開伙"], "facility": 3}},
+        ],
+    )
+    def test_invalid_detail_fields(self, data):
+        assert self.crawler.parse_detail_data({"data": data}) == {}
+
+    def test_valid_entries_after_invalid_ones(self):
+        data = {
+            "service": {"facility": [None, {"key": "gas", "active": True, "name": "天然瓦斯"}]},
+            "tags": [{"value": 5}, ["不可開伙"], {"value": "可開伙"}],
+        }
+        result = self.crawler.parse_detail_data({"data": data})
+        assert result == {"gas_type": "天然瓦斯", "cooking": "可開伙"}
+
     def test_cooking_from_tags_fallback(self):
         """When service.rule is empty, cooking should be extracted from tags."""
         detail_store = {
